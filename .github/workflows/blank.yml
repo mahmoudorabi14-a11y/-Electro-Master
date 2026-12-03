@@ -1,0 +1,63 @@
+
+name: Build Electro Master APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -iname "*.zip" -print -quit)
+          test -n "$ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d extracted
+          test -f extracted/electro-master-app/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Dependencies
+        working-directory: extracted/electro-master-app
+        run: npm install
+
+      - name: Add Android
+        working-directory: extracted/electro-master-app
+        run: npx cap add android
+
+      - name: Generate Assets
+        working-directory: extracted/electro-master-app
+        run: npm run assets
+
+      - name: Sync Android
+        working-directory: extracted/electro-master-app
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: extracted/electro-master-app
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Electro-Master-APK
+          path: extracted/electro-master-app/android/app/build/outputs/apk/debug/app-debug.apk
